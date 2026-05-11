@@ -5,11 +5,11 @@ edition = "2021"
 # Pinned: aws-sdk-s3 line in this Cargo.toml targets MSRV 1.88.
 rust-version = "1.88"
 description = "Personal developer-companion CLI: scans your repos, indexes code semantically, watches your activity, and moves AI-agent sessions between tools (Claude Code, Aider, Goose, OpenAI Codex CLI, Continue.dev, OpenCode)."
-authors = ["i-self contributors"]
+authors = ["Aravind gopal Mallapureddy"]
 license = "MIT"
 readme = "README.md"
-repository = "https://github.com/i-self/i-self"
-homepage    = "https://github.com/i-self/i-self"
+repository = "https://github.com/aravindgopall/i-self"
+homepage    = "https://github.com/aravindgopall/i-self"
 documentation = "https://docs.rs/i-self"
 keywords = ["cli", "ai", "agent", "developer", "session"]
 categories = ["command-line-utilities", "development-tools"]
@@ -20,6 +20,7 @@ exclude = [
     "/tmp",
     "/scratch",
     "/.github/workflows/release.yml",
+    "/vscode-extension",   # separate TypeScript project; lives in the repo but not the crate
     "**/.DS_Store",
 ]
 
