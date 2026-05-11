@@ -1,5 +1,9 @@
 # i-self
 
+[![Crates.io](https://img.shields.io/crates/v/i-self.svg)](https://crates.io/crates/i-self)
+[![docs.rs](https://img.shields.io/docsrs/i-self)](https://docs.rs/i-self)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 A personal developer companion CLI: scans your repos, indexes your code, runs LLMs over it, watches your activity, and **moves agent sessions between tools** (Claude Code ↔ Aider ↔ Goose ↔ Codex CLI ↔ Continue.dev). One Rust binary, local-first state in `~/.i-self/`.
 
 > **Looking for the full feature tour?** [FEATURES.md](FEATURES.md) walks every subcommand with worked examples and known limitations.
