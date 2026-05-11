@@ -1,0 +1,91 @@
+[package]
+name = "i-self"
+version = "0.4.3"
+edition = "2021"
+description = "An agentic developer companion that learns from your codebase"
+authors = ["i-self contributors"]
+license = "MIT"
+
+[[bin]]
+name = "i-self"
+path = "src/main.rs"
+
+[dependencies]
+tokio = { version = "1.35", features = ["full", "rt-multi-thread"] }
+clap = { version = "4.4", features = ["derive", "env"] }
+clap_complete = "4.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+octocrab = "0.32"
+git2 = "0.18"
+walkdir = "2.4"
+chrono = { version = "0.4", features = ["serde", "clock"] }
+anyhow = "1.0"
+thiserror = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+dirs = "5.0"
+reqwest = { version = "0.11", features = ["json", "stream", "multipart"] }
+async-trait = "0.1"
+futures = "0.3"
+dashmap = "5.5"
+parking_lot = "0.12"
+regex = "1.10"
+glob = "0.3"
+toml = "0.8"
+shellexpand = "3.1"
+indicatif = "0.17"
+colored = "2.1"
+dialoguer = "0.11"
+uuid = { version = "1.6", features = ["v4", "serde"] }
+base64 = "0.21"
+urlencoding = "2.1"
+
+# v0.2.0 - Semantic Search & AI
+# Using a simpler embedding approach without fastembed for now
+rand = "0.8"
+bytes = "1.0"
+futures-util = "0.3"
+tempfile = "3.9"
+axum = { version = "0.7", optional = true }
+tower = { version = "0.4", optional = true }
+tower-http = { version = "0.5", features = ["fs", "cors", "trace"], optional = true }
+askama = { version = "0.12", optional = true }
+# Per-IP rate limiting on /api/ai/* — bearer auth gates *who* can call;
+# governor caps *how often*. Pinned to a release whose MSRV ≤ 1.88.
+tower_governor = { version = "0.4", optional = true }
+
+# S3-compatible cloud sync (works with AWS S3, MinIO, Cloudflare R2,
+# DigitalOcean Spaces, Backblaze B2 — anything speaking the S3 API).
+# Versions pinned to ones whose MSRV is <= rustc 1.88 (toolchain we ship on).
+# The aws-smithy-* deps are held back explicitly because newer minor releases
+# bumped MSRV to 1.91 mid-2025.
+aws-sdk-s3 = { version = "=1.51.0", features = ["behavior-version-latest"] }
+aws-config = { version = "=1.5.10", features = ["behavior-version-latest"] }
+aws-credential-types = "=1.2.1"
+aws-smithy-async = "=1.2.1"
+aws-smithy-runtime = "=1.7.3"
+aws-smithy-runtime-api = "=1.7.3"
+aws-smithy-types = "=1.2.9"
+aws-smithy-http = "=0.60.11"
+aws-smithy-eventstream = "=0.60.5"
+aws-smithy-query = "=0.60.7"
+aws-smithy-xml = "=0.60.9"
+
+# Cross-platform keyboard/mouse polling for the activity monitor. Used by
+# `monitor` to actually count keystrokes/clicks instead of reading zeroed
+# counters. macOS users will be prompted for Accessibility permission the
+# first time the binary tries to read global input state.
+device_query = "2.1"
+
+# SHA-256 for the per-file embedding cache. Lightweight, already in the build
+# graph as a transitive dep of aws-sdk-s3 — making it direct just gives us a
+# stable Rust API.
+sha2 = "0.10"
+
+[features]
+default = ["web"]
+web = ["axum", "tower", "tower-http", "askama", "tower_governor"]
+
+[dev-dependencies]
+tempfile = "3.9"
