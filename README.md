@@ -17,7 +17,13 @@ A personal developer companion CLI: scans your repos, indexes your code, runs LL
 
 ## Install
 
-Currently builds from source — not yet published to crates.io. Requires rustc 1.88+:
+```bash
+cargo install i-self
+```
+
+Requires rustc 1.88+ (the MSRV is pinned by the `aws-sdk-s3 1.51.x` line).
+
+Building from source works too:
 
 ```bash
 git clone <this-repo> && cd i-self

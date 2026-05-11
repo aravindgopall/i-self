@@ -1,3 +1,32 @@
+//! # i-self
+//!
+//! A personal developer-companion CLI. One Rust binary, local-first state
+//! in `~/.i-self/`. The high-level capabilities:
+//!
+//! - **Profile your code** — scan GitHub / GitLab / Bitbucket / local repos
+//!   into a developer profile with language stats, patterns, commit history.
+//! - **Semantic search & RAG** — index code into embeddings (real OpenAI when
+//!   `OPENAI_API_KEY` is set, hash-bucket fallback otherwise) and answer
+//!   questions about it via `query` / `ask` / `search`.
+//! - **Cross-agent session sharing (`share`)** — list, export, upload, and
+//!   *import* AI-agent transcripts across Claude Code, Aider, Goose,
+//!   OpenAI Codex CLI, Continue.dev, OpenCode, ChatGPT exports. Hand off a
+//!   conversation from one tool and continue it in another.
+//! - **Cloud sync (`sync`)** — push / pull `~/.i-self/` to any S3-compatible
+//!   bucket (AWS S3, MinIO, Cloudflare R2, DO Spaces, B2).
+//! - **Vulnerability scanner (`vuln`)** — OSV-backed CVE check across
+//!   Cargo / npm / Pip / Go / Maven / NuGet lockfiles, with real CVSS v3
+//!   severity scoring.
+//! - **Activity monitor + automation** — keyboard/mouse/screen poller with
+//!   trigger-based rules (idle → notify, meeting-silence → Telegram, etc.).
+//! - **Web dashboard / REST API** — axum server with bearer-token auth,
+//!   per-IP rate limiting on `/api/ai/*`, structured request logs.
+//! - **Telegram bot (`message listen`)** — receive `/status`, `/sessions`,
+//!   `/share <id>`, `/screenshot` commands from your phone.
+//!
+//! For a deeper feature tour see `FEATURES.md`; for breaking-change history
+//! see `CHANGELOG.md`. This binary is installed via `cargo install i-self`.
+
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 use std::path::PathBuf;

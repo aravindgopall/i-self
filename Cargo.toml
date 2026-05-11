@@ -2,9 +2,26 @@
 name = "i-self"
 version = "0.4.3"
 edition = "2021"
-description = "An agentic developer companion that learns from your codebase"
+# Pinned: aws-sdk-s3 line in this Cargo.toml targets MSRV 1.88.
+rust-version = "1.88"
+description = "Personal developer-companion CLI: scans your repos, indexes code semantically, watches your activity, and moves AI-agent sessions between tools (Claude Code, Aider, Goose, OpenAI Codex CLI, Continue.dev, OpenCode)."
 authors = ["i-self contributors"]
 license = "MIT"
+readme = "README.md"
+repository = "https://github.com/i-self/i-self"
+homepage    = "https://github.com/i-self/i-self"
+documentation = "https://docs.rs/i-self"
+keywords = ["cli", "ai", "agent", "developer", "session"]
+categories = ["command-line-utilities", "development-tools"]
+# Don't ship build artifacts, scratch files, or large fixtures in the
+# crates.io tarball. The `tests/` dir and source are included by default.
+exclude = [
+    "/target",
+    "/tmp",
+    "/scratch",
+    "/.github/workflows/release.yml",
+    "**/.DS_Store",
+]
 
 [[bin]]
 name = "i-self"
