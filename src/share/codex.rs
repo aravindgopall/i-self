@@ -138,7 +138,7 @@ fn summarize(path: &Path, id: &str) -> Option<SessionSummary> {
             if classify(&v) != Classify::Skip {
                 count += 1;
                 if title_hint.is_none() && classify(&v) == Classify::User {
-                    title_hint = Some(text.chars().take(80).collect());
+                    title_hint = Some(super::normalize_title_hint(&text));
                 }
             }
         }

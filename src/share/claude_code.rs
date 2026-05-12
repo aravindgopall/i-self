@@ -121,17 +121,32 @@ fn decode_project_dir(p: &Path) -> Option<PathBuf> {
     Some(PathBuf::from(decoded))
 }
 
-fn summarize_file(path: &Path, id: &str, cwd: Option<&Path>) -> Option<SessionSummary> {
+fn summarize_file(path: &Path, id: &str, fallback_cwd: Option<&Path>) -> Option<SessionSummary> {
     let content = std::fs::read_to_string(path).ok()?;
     let mut started_at: Option<chrono::DateTime<chrono::Utc>> = None;
     let mut message_count = 0usize;
     let mut title_hint: Option<String> = None;
+    // Prefer the cwd from the JSONL itself — Claude Code stores it verbatim
+    // on user-message envelopes (e.g. "/Users/aravind.mallapureddy/acreed/...").
+    // The directory-name decode in `decode_project_dir` is lossy because
+    // Claude Code replaces every non-alphanumeric character with `-`, so a
+    // path like `aravind.mallapureddy` and `aravind-mallapureddy` and
+    // `aravind/mallapureddy` all encode the same way. Reading `cwd` from
+    // inside the file is lossless.
+    let mut cwd_from_jsonl: Option<PathBuf> = None;
 
     for line in content.lines() {
         let v: Value = match serde_json::from_str(line) {
             Ok(v) => v,
             Err(_) => continue,
         };
+        if cwd_from_jsonl.is_none() {
+            if let Some(c) = v.get("cwd").and_then(|c| c.as_str()) {
+                if !c.is_empty() {
+                    cwd_from_jsonl = Some(PathBuf::from(c));
+                }
+            }
+        }
         let ty = v.get("type").and_then(|t| t.as_str()).unwrap_or("");
         if !is_message_type(ty) {
             continue;
@@ -146,16 +161,17 @@ fn summarize_file(path: &Path, id: &str, cwd: Option<&Path>) -> Option<SessionSu
         }
         if title_hint.is_none() && ty == "user" {
             if let Some(text) = first_user_text(&v) {
-                let trimmed: String = text.chars().take(80).collect();
-                title_hint = Some(trimmed);
+                title_hint = Some(super::normalize_title_hint(&text));
             }
         }
     }
 
+    let project_path = cwd_from_jsonl.or_else(|| fallback_cwd.map(|p| p.to_path_buf()));
+
     Some(SessionSummary {
         provider: "claude-code".to_string(),
         id: id.to_string(),
-        project_path: cwd.map(|p| p.to_path_buf()),
+        project_path,
         started_at,
         message_count,
         title_hint,
@@ -163,16 +179,26 @@ fn summarize_file(path: &Path, id: &str, cwd: Option<&Path>) -> Option<SessionSu
     })
 }
 
-fn parse_jsonl(path: &Path, id: &str, cwd: Option<PathBuf>) -> Result<SharedSession, ShareError> {
+fn parse_jsonl(path: &Path, id: &str, fallback_cwd: Option<PathBuf>) -> Result<SharedSession, ShareError> {
     let content = std::fs::read_to_string(path)?;
     let mut messages: Vec<SessionMessage> = Vec::new();
     let mut started_at: Option<chrono::DateTime<chrono::Utc>> = None;
+    // Same lossless-cwd story as `summarize_file`: take whatever the JSONL
+    // says verbatim, fall back to the (lossy) directory-name decode.
+    let mut cwd_from_jsonl: Option<PathBuf> = None;
 
     for line in content.lines() {
         let v: Value = match serde_json::from_str(line) {
             Ok(v) => v,
             Err(_) => continue, // skip lines we can't even parse as JSON
         };
+        if cwd_from_jsonl.is_none() {
+            if let Some(c) = v.get("cwd").and_then(|c| c.as_str()) {
+                if !c.is_empty() {
+                    cwd_from_jsonl = Some(PathBuf::from(c));
+                }
+            }
+        }
         let ty = v.get("type").and_then(|t| t.as_str()).unwrap_or("");
         if !is_message_type(ty) {
             continue;
@@ -210,7 +236,7 @@ fn parse_jsonl(path: &Path, id: &str, cwd: Option<PathBuf>) -> Result<SharedSess
     Ok(SharedSession {
         provider: "claude-code".to_string(),
         id: id.to_string(),
-        project_path: cwd,
+        project_path: cwd_from_jsonl.or(fallback_cwd),
         started_at,
         messages,
     })
@@ -476,5 +502,81 @@ mod tests {
     fn list_on_missing_root_is_empty_not_error() {
         let p = ClaudeCodeProvider::with_root(PathBuf::from("/tmp/definitely-does-not-exist-iself"));
         assert!(p.list_sessions().unwrap().is_empty());
+    }
+
+    #[test]
+    fn title_hint_collapses_multi_line_user_message() {
+        // Regression for the `=== CREDENTIALS ==` line breaking `share ls`
+        // layout: a real first user message in the wild contained a newline
+        // followed by a header block. The naive `take(80)` kept the newline
+        // and ruined the column-aligned listing.
+        let tmp = tempfile::tempdir().unwrap();
+        let project_dir = tmp.path().join("-x");
+        write_session(
+            &project_dir,
+            "s1",
+            r#"{"type":"user","message":{"role":"user","content":"Integrate Razorpay Standard Web Checkout into this codebase.\n\n=== CREDENTIALS ===\nfoo"},"timestamp":"2026-05-06T10:00:00Z"}
+"#,
+        );
+        let p = ClaudeCodeProvider::with_root(tmp.path().to_path_buf());
+        let sessions = p.list_sessions().unwrap();
+        let title = sessions[0].title_hint.as_ref().unwrap();
+        assert!(!title.contains('\n'), "title hint must not contain newlines: {:?}", title);
+        assert!(title.starts_with("Integrate Razorpay"));
+        assert!(title.contains("CREDENTIALS"));
+    }
+
+    #[test]
+    fn project_path_prefers_jsonl_cwd_over_lossy_dir_decode() {
+        // Regression for the `aravind/mallapureddy` mis-decode: Claude Code
+        // encodes both `.` and `/` as `-` in the project dir name, so a
+        // user with `aravind.mallapureddy` in their home path can't be
+        // recovered losslessly from the directory name alone. Reading `cwd`
+        // from the JSONL itself is the lossless path.
+        let tmp = tempfile::tempdir().unwrap();
+        let project_dir = tmp.path().join("-Users-aravind-mallapureddy-acreed-i-self");
+        write_session(
+            &project_dir,
+            "s2",
+            r#"{"type":"user","message":{"role":"user","content":"hi"},"timestamp":"2026-05-06T10:00:00Z","cwd":"/Users/aravind.mallapureddy/acreed/i-self"}
+"#,
+        );
+        let p = ClaudeCodeProvider::with_root(tmp.path().to_path_buf());
+
+        // Verify via both list_sessions (uses summarize_file) and load_session
+        // (uses parse_jsonl) since the fix lives in both paths.
+        let sessions = p.list_sessions().unwrap();
+        assert_eq!(
+            sessions[0].project_path.as_ref().unwrap().to_string_lossy(),
+            "/Users/aravind.mallapureddy/acreed/i-self"
+        );
+
+        let session = p.load_session("s2").unwrap();
+        assert_eq!(
+            session.project_path.as_ref().unwrap().to_string_lossy(),
+            "/Users/aravind.mallapureddy/acreed/i-self"
+        );
+    }
+
+    #[test]
+    fn project_path_falls_back_to_dir_decode_when_jsonl_has_no_cwd() {
+        // For older sessions that pre-date the `cwd` field being on every
+        // envelope, we still fall back to the lossy dir-name decode. It's
+        // imperfect but better than nothing.
+        let tmp = tempfile::tempdir().unwrap();
+        let project_dir = tmp.path().join("-Users-foo-myproject");
+        write_session(
+            &project_dir,
+            "old",
+            r#"{"type":"user","message":{"role":"user","content":"legacy"},"timestamp":"2026-05-06T10:00:00Z"}
+"#,
+        );
+        let p = ClaudeCodeProvider::with_root(tmp.path().to_path_buf());
+        let s = p.load_session("old").unwrap();
+        // Lossy decode: dashes become slashes
+        assert!(s.project_path.is_some());
+        let pp = s.project_path.unwrap().to_string_lossy().into_owned();
+        assert!(pp.contains("Users"));
+        assert!(pp.contains("foo"));
     }
 }

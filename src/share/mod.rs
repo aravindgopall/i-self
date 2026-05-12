@@ -101,6 +101,63 @@ pub struct SessionSummary {
 /// sync — change this and `share ls` will fail to flag past imports.
 pub const IMPORT_PROVENANCE_PREFIX: &str = "[i-self import]";
 
+/// Canonicalize a multi-line user message into a single-line display hint
+/// suitable for `share ls` output. Collapses every run of whitespace
+/// (including newlines, tabs, multiple spaces) into a single space, then
+/// truncates to 80 characters.
+///
+/// Without this, a user's first message like:
+/// ```text
+/// "Integrate Razorpay Standard Web Checkout into this codebase.
+///
+/// === CREDENTIALS ===
+/// ...
+/// ```
+/// would render in `share ls` as multiple visually-broken lines that wreck
+/// the column alignment. After normalization it becomes:
+/// `"Integrate Razorpay Standard Web Checkout into this codebase. === CREDENT…"`
+pub fn normalize_title_hint(text: &str) -> String {
+    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed.chars().take(80).collect()
+}
+
+#[cfg(test)]
+mod title_tests {
+    use super::*;
+
+    #[test]
+    fn normalize_collapses_newlines() {
+        let raw = "Integrate Razorpay.\n\n=== CREDENTIALS ===\nfoo";
+        let out = normalize_title_hint(raw);
+        assert!(!out.contains('\n'));
+        assert!(!out.contains("  "));
+        assert!(out.starts_with("Integrate Razorpay."));
+    }
+
+    #[test]
+    fn normalize_truncates_at_80_chars() {
+        let raw = "a".repeat(200);
+        assert_eq!(normalize_title_hint(&raw).chars().count(), 80);
+    }
+
+    #[test]
+    fn normalize_strips_leading_and_trailing_whitespace() {
+        assert_eq!(normalize_title_hint("   hello   "), "hello");
+        assert_eq!(normalize_title_hint("\n\nhello\n\n"), "hello");
+    }
+
+    #[test]
+    fn normalize_handles_tabs_and_carriage_returns() {
+        assert_eq!(normalize_title_hint("a\tb\r\nc"), "a b c");
+    }
+
+    #[test]
+    fn normalize_empty_input_is_empty() {
+        assert_eq!(normalize_title_hint(""), "");
+        assert_eq!(normalize_title_hint("\n\n\t  "), "");
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SharedSession {
     pub provider: String,

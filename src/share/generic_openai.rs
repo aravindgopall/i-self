@@ -143,7 +143,7 @@ fn summarize_conversation(v: &Value, id: &str) -> Option<SessionSummary> {
     let title = v
         .get("title")
         .and_then(|t| t.as_str())
-        .map(|s| s.chars().take(80).collect::<String>());
+        .map(super::normalize_title_hint);
     let started_at = v
         .get("created")
         .or_else(|| v.get("create_time"))

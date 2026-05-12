@@ -1,6 +1,6 @@
 [package]
 name = "i-self"
-version = "0.4.3"
+version = "0.4.4"
 edition = "2021"
 # Pinned: aws-sdk-s3 line in this Cargo.toml targets MSRV 1.88.
 rust-version = "1.88"

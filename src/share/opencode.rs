@@ -138,7 +138,7 @@ fn summarize_modern(root: &Path, id: &str) -> Option<SessionSummary> {
     let title = info
         .get("title")
         .and_then(|t| t.as_str())
-        .map(|s| s.chars().take(80).collect::<String>());
+        .map(super::normalize_title_hint);
     let started_at = info
         .get("created")
         .or_else(|| info.get("createdAt"))
@@ -232,7 +232,7 @@ fn summarize_jsonl_fallback(path: &Path, id: &str) -> Option<SessionSummary> {
             }
             if title_hint.is_none() {
                 if let Some(t) = oc_message_text(&v) {
-                    title_hint = Some(t.chars().take(80).collect());
+                    title_hint = Some(super::normalize_title_hint(&t));
                 }
             }
         }

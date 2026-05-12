@@ -101,7 +101,7 @@ fn summarize(path: &Path, id: &str) -> Option<SessionSummary> {
         }
         if title_hint.is_none() && role == "user" {
             if let Some(t) = extract_text(&v) {
-                title_hint = Some(t.chars().take(80).collect());
+                title_hint = Some(super::normalize_title_hint(&t));
             }
         }
     }

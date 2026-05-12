@@ -167,7 +167,7 @@ fn scan_summary(content: &str) -> (Option<chrono::DateTime<chrono::Utc>>, usize,
     let title_hint = messages
         .iter()
         .find(|m| m.role == MessageRole::User)
-        .map(|m| m.content.chars().take(80).collect::<String>());
+        .map(|m| super::normalize_title_hint(&m.content));
     (started_at, messages.len(), title_hint)
 }
 

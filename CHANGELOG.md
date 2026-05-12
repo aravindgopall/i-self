@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.4] - 2026-05-08
+
+### Fixed
+- **`share ls` layout broken by multi-line first-user-messages.** Real
+  Claude Code sessions had first messages containing newlines plus
+  block headers like `=== CREDENTIALS ===`, which the old `chars().take(80)`
+  truncation kept verbatim — wrecking the column-aligned listing. New
+  `share::normalize_title_hint` helper collapses every whitespace run
+  to a single space before truncating; used by all 7 share providers.
+- **Lossy Claude Code project-path decoding.** `~/.claude/projects/`
+  encodes every non-alphanumeric character as `-`, so `aravind.mallapureddy`
+  rendered as `aravind/mallapureddy` after the dash-to-slash decode.
+  Both `summarize_file` and `parse_jsonl` now prefer the `cwd` field
+  from inside the JSONL itself (lossless) and fall back to the
+  directory-name decode only when no `cwd` is present.
+
+### Tests
+- 5 new tests for `normalize_title_hint` (newlines, tabs/CR, leading/trailing
+  whitespace, truncation, empty input).
+- 3 new tests in `claude_code` covering the title-hint and cwd regressions.
+- 180 unit + 5 integration = **185 passing**, up from 177.
+
 ## [0.4.3] - 2026-05-07
 
 ### Added — real Telegram bot listener
